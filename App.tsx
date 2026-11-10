@@ -6,6 +6,7 @@ import type { Session } from '@supabase/supabase-js';
 import { supabase } from './src/lib/supabase';
 import AuthScreen from './src/screens/AuthScreen';
 import TasksScreen from './src/screens/TasksScreen';
+import ExpensesScreen from './src/screens/ExpensesScreen';
 import { colors } from './src/theme';
 
 type Tab = 'tasks' | 'expenses';
@@ -31,15 +32,7 @@ function Main() {
       </View>
 
       <View style={{ flex: 1 }}>
-        {tab === 'tasks' ? (
-          <TasksScreen />
-        ) : (
-          <View style={styles.soon}>
-            <Text style={styles.soonEmoji}>💸</Text>
-            <Text style={styles.soonTitle}>Gastos</Text>
-            <Text style={styles.soonText}>Esta parte vem na próxima etapa.</Text>
-          </View>
-        )}
+        {tab === 'tasks' ? <TasksScreen /> : <ExpensesScreen />}
       </View>
 
       <View style={[styles.tabs, { paddingBottom: Math.max(insets.bottom, 8) }]}>
@@ -92,8 +85,4 @@ const styles = StyleSheet.create({
   tab: { flex: 1, alignItems: 'center', paddingVertical: 12 },
   tabText: { color: colors.muted, fontSize: 14, fontWeight: '600' },
   tabActive: { color: colors.accent },
-  soon: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  soonEmoji: { fontSize: 48 },
-  soonTitle: { color: colors.text, fontSize: 22, fontWeight: '800', marginTop: 8 },
-  soonText: { color: colors.muted, marginTop: 4 },
 });
