@@ -1,9 +1,12 @@
 import React from 'react';
+import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { Notice } from '../lib/invoices';
-import { colors } from '../theme';
+import { useTheme, type Colors } from '../theme';
 
 export default function ExpenseNotices({ notices }: { notices: Notice[] }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   if (notices.length === 0) {
     return (
       <View style={styles.card}>
@@ -31,7 +34,7 @@ export default function ExpenseNotices({ notices }: { notices: Notice[] }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Colors) => StyleSheet.create({
   card: { backgroundColor: colors.card, borderRadius: 16, padding: 14, borderColor: colors.border, borderWidth: 1 },
   header: { color: colors.muted, fontSize: 12, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4 },

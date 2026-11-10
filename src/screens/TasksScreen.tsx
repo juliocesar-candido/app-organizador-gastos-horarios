@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Calendar, LocaleConfig } from 'react-native-calendars';
+import { Calendar } from 'react-native-calendars';
+import '../lib/calendarLocale';
 import type { DateData } from 'react-native-calendars';
 import type { Task } from '../types';
 import * as api from '../lib/api';
@@ -10,16 +11,7 @@ import NoticeBoard from '../components/NoticeBoard';
 import StatsCard from '../components/StatsCard';
 import DayModal from '../components/DayModal';
 import TimerModal from '../components/TimerModal';
-import { colors } from '../theme';
-
-LocaleConfig.locales['pt-br'] = {
-  monthNames: ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'],
-  monthNamesShort: ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'],
-  dayNames: ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'],
-  dayNamesShort: ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'],
-  today: 'Hoje',
-};
-LocaleConfig.defaultLocale = 'pt-br';
+import { useTheme, type Colors } from '../theme';
 
 type DayCellProps = {
   date?: DateData;
@@ -28,6 +20,8 @@ type DayCellProps = {
 };
 
 export default function TasksScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const now = new Date();
   const [ym, setYm] = useState({ year: now.getFullYear(), month: now.getMonth() + 1 });
   const [monthTasks, setMonthTasks] = useState<Task[]>([]);
@@ -93,7 +87,7 @@ export default function TasksScreen() {
         </Pressable>
       );
     },
-    [summaries, today],
+    [summaries, today, styles],
   );
 
   async function handleToggle(task: Task) {
@@ -116,12 +110,25 @@ export default function TasksScreen() {
   }
 
   async function handleDelete(task: Task) {
-    try {
-      await api.deleteTask(task.id);
-      await load();
-    } catch (e) {
-      Alert.alert('Erro', e instanceof Error ? e.message : String(e));
-    }
+    await api.deleteTask(task.id);
+    await load();
+  }
+
+  // meta que se repete: apagar só o dia faria ela reaparecer, então para-se a repetição
+  async function handleStopRepeat(task: Task) {
+    if (!task.habit_id) return;
+    await api.removeHabit(task.habit_id);
+    await load();
+  }
+
+  async function handleCopy(task: Task, date: string) {
+    await api.addTask({ title: task.title, date, time: task.time, timer_minutes: task.timer_minutes });
+    await load();
+  }
+
+  async function handleMove(task: Task, date: string) {
+    await api.moveTask(task.id, date);
+    await load();
   }
 
   async function handleAdd(data: { title: string; time: string | null; timer_minutes: number | null; repeat: boolean }) {
@@ -175,7 +182,7 @@ export default function TasksScreen() {
 
         <View style={styles.calendarCard}>
           <Calendar
-            key={`${ym.year}-${ym.month}`}
+            key={`${ym.year}-${ym.month}-${colors.bg}`}
             current={`${ym.year}-${String(ym.month).padStart(2, '0')}-01`}
             firstDay={0}
             hideExtraDays
@@ -202,6 +209,9 @@ export default function TasksScreen() {
         onToggle={handleToggle}
         onOpenTimer={setTimerTask}
         onDelete={handleDelete}
+        onStopRepeat={handleStopRepeat}
+        onCopy={handleCopy}
+        onMove={handleMove}
         onAdd={handleAdd}
       />
       <TimerModal task={timerTask} onClose={() => setTimerTask(null)} onComplete={handleTimerComplete} />
@@ -209,7 +219,7 @@ export default function TasksScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Colors) => StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   content: { padding: 16, paddingBottom: 40 },
   calendarCard: { backgroundColor: colors.card, borderRadius: 16, padding: 6, borderColor: colors.border, borderWidth: 1 },

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useMemo } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -10,7 +11,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { colors } from '../theme';
+import { useTheme, type Colors } from '../theme';
 
 type Props = {
   visible: boolean;
@@ -24,6 +25,8 @@ function parseDay(raw: string): number | null {
 }
 
 export default function AddCardModal({ visible, onClose, onSave }: Props) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const [name, setName] = useState('');
   const [closing, setClosing] = useState('');
   const [due, setDue] = useState('');
@@ -102,7 +105,7 @@ export default function AddCardModal({ visible, onClose, onSave }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Colors) => StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
   sheet: { backgroundColor: colors.card, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20 },
   headRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 14 },

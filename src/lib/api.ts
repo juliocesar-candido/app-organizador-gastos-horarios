@@ -117,6 +117,10 @@ export async function setDone(taskId: string, done: boolean) {
   );
 }
 
+export async function moveTask(taskId: string, date: string) {
+  check(await supabase.from('tasks').update({ date }).eq('id', taskId).select('id'));
+}
+
 export async function deleteTask(taskId: string) {
   check(await supabase.from('tasks').delete().eq('id', taskId).select('id'));
 }

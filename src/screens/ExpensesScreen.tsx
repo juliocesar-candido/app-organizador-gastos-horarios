@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Calendar } from 'react-native-calendars';
+import '../lib/calendarLocale';
 import type { DateData } from 'react-native-calendars';
-// Obs.: o idioma pt-br do calendário é configurado em TasksScreen.tsx (carregado junto com o App).
 import type { Card, Expense, Payment, PayMethod } from '../expenseTypes';
 import * as api from '../lib/expensesApi';
-import { monthRange, todayISO } from '../lib/dates';
+import { addMonths, monthRange, todayISO } from '../lib/dates';
 import { buildInvoices, buildNotices } from '../lib/invoices';
+import { categoryOf } from '../lib/categories';
 import { compactBRL } from '../lib/money';
 import type { Invoice } from '../lib/invoices';
 import ExpenseNotices from '../components/ExpenseNotices';
@@ -15,7 +16,9 @@ import AddCardModal from '../components/AddCardModal';
 import InvoiceModal from '../components/InvoiceModal';
 import ExpenseDayModal from '../components/ExpenseDayModal';
 import MonthReport from '../components/MonthReport';
-import { colors } from '../theme';
+import type { ReportItem } from '../components/MonthReport';
+import { usePrivacy } from '../context/Privacy';
+import { useTheme, type Colors } from '../theme';
 
 type DayCellProps = {
   date?: DateData;
@@ -24,9 +27,12 @@ type DayCellProps = {
 };
 
 export default function ExpensesScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { hidden } = usePrivacy(); // só para a tela redesenhar quando o olhinho mudar
   const now = new Date();
   const [ym, setYm] = useState({ year: now.getFullYear(), month: now.getMonth() + 1 });
-  const [cards, setCards] = useState<Card[]>([]);
+  const [allCards, setAllCards] = useState<Card[]>([]);
   const [monthExpenses, setMonthExpenses] = useState<Expense[]>([]);
   const [credit, setCredit] = useState<Expense[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
@@ -42,12 +48,12 @@ export default function ExpensesScreen() {
     try {
       const { from, to } = monthRange(ym.year, ym.month);
       const [c, m, cr, p] = await Promise.all([
-        api.listCards(),
+        api.listAllCards(),
         api.fetchExpensesRange(from, to),
         api.fetchCreditExpenses(),
         api.fetchPayments(),
       ]);
-      setCards(c);
+      setAllCards(c);
       setMonthExpenses(m);
       setCredit(cr);
       setPayments(p);
@@ -63,9 +69,22 @@ export default function ExpensesScreen() {
     load();
   }, [load]);
 
-  const invoices = useMemo(() => buildInvoices(cards, credit, payments, today), [cards, credit, payments, today]);
-  const notices = useMemo(() => buildNotices(invoices, today), [invoices, today]);
+  const cards = useMemo(() => allCards.filter((c) => c.active), [allCards]);
+  // faturas de todos os cartões (inclusive arquivados) para o resumo do mês; as telas só mostram as ativas
+  const invoicesAll = useMemo(() => buildInvoices(allCards, credit, payments, today), [allCards, credit, payments, today]);
+  const invoices = useMemo(() => invoicesAll.filter((i) => i.card.active), [invoicesAll]);
+  const notices = useMemo(() => buildNotices(invoices, today), [invoices, today, hidden]);
   const dayExpenses = useMemo(() => monthExpenses.filter((e) => e.date === selected), [monthExpenses, selected]);
+
+  // Resumo do mês: Pix/Débito pela data da compra; Crédito entra no mês em que a fatura VENCE.
+  const reportItems = useMemo(() => {
+    const key = `${ym.year}-${String(ym.month).padStart(2, '0')}`;
+    const items: ReportItem[] = monthExpenses.filter((e) => e.method === 'pix_debito');
+    for (const inv of invoicesAll) {
+      if (inv.due.slice(0, 7) === key) items.push(...inv.items);
+    }
+    return items;
+  }, [monthExpenses, invoicesAll, ym.year, ym.month]);
 
   // total por dia (para colorir e mostrar valor no calendário)
   const { dayTotals, maxDay } = useMemo(() => {
@@ -96,7 +115,7 @@ export default function ExpensesScreen() {
         </Pressable>
       );
     },
-    [dayTotals, maxDay, today],
+    [dayTotals, maxDay, today, hidden, styles],
   );
 
   async function run(action: () => Promise<void>) {
@@ -114,9 +133,46 @@ export default function ExpensesScreen() {
     description: string | null;
     method: PayMethod;
     card_id: string | null;
+    installments: number;
   }) {
     if (!selected) return;
-    await api.addExpense({ date: selected, ...data });
+    const n = data.method === 'credito' ? Math.max(1, data.installments) : 1;
+    const base = Math.floor(data.amount_cents / n);
+    const rest = data.amount_cents - base * n;
+    if (base <= 0) throw new Error('Valor pequeno demais para dividir em tantas parcelas.');
+    const label = data.description || categoryOf(data.category).label;
+    // cada parcela vai para a data do mês seguinte, e assim cai na fatura certa
+    const rows = Array.from({ length: n }, (_, i) => ({
+      date: addMonths(selected, i),
+      amount_cents: base + (i === 0 ? rest : 0),
+      category: data.category,
+      description: n > 1 ? `${label} (${i + 1}/${n})` : data.description,
+      method: data.method,
+      card_id: data.card_id,
+    }));
+    await api.addExpenses(rows);
+    await load();
+  }
+
+  async function handleCopy(e: Expense, date: string) {
+    await api.addExpense({
+      date,
+      amount_cents: e.amount_cents,
+      category: e.category,
+      description: e.description,
+      method: e.method,
+      card_id: e.card_id,
+    });
+    await load();
+  }
+
+  async function handleMove(e: Expense, date: string) {
+    await api.moveExpense(e.id, date);
+    await load();
+  }
+
+  async function handleDelete(e: Expense) {
+    await api.deleteExpense(e.id);
     await load();
   }
 
@@ -156,7 +212,7 @@ export default function ExpensesScreen() {
 
         <View style={styles.calendarCard}>
           <Calendar
-            key={`${ym.year}-${ym.month}`}
+            key={`${ym.year}-${ym.month}-${colors.bg}`}
             current={`${ym.year}-${String(ym.month).padStart(2, '0')}-01`}
             firstDay={0}
             hideExtraDays
@@ -173,10 +229,12 @@ export default function ExpensesScreen() {
             }}
           />
         </View>
-        <Text style={styles.legend}>Toque num dia para lançar um gasto. O valor aparece no dia (em reais).</Text>
+        <Text style={styles.legend}>
+          Toque num dia para lançar um gasto. O calendário mostra a data da compra (o crédito parcelado aparece em cada mês).
+        </Text>
 
         <View style={{ height: 12 }} />
-        <MonthReport expenses={monthExpenses} year={ym.year} month={ym.month} />
+        <MonthReport items={reportItems} month={ym.month} />
       </ScrollView>
 
       <ExpenseDayModal
@@ -184,7 +242,9 @@ export default function ExpensesScreen() {
         expenses={dayExpenses}
         cards={cards}
         onClose={() => setSelected(null)}
-        onDelete={(e) => run(() => api.deleteExpense(e.id))}
+        onDelete={handleDelete}
+        onCopy={handleCopy}
+        onMove={handleMove}
         onAdd={handleAddExpense}
       />
 
@@ -207,14 +267,15 @@ export default function ExpensesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  content: { padding: 16, paddingBottom: 40 },
-  calendarCard: { backgroundColor: colors.card, borderRadius: 16, padding: 6, borderColor: colors.border, borderWidth: 1 },
-  legend: { color: colors.muted, fontSize: 12, textAlign: 'center', marginTop: 10 },
-  cellWrap: { alignItems: 'center', justifyContent: 'center', height: 46, width: 44 },
-  cell: { width: 40, height: 42, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  cellToday: { borderWidth: 2, borderColor: colors.accent },
-  cellNum: { color: colors.text, fontSize: 15 },
-  cellAmount: { color: colors.text, fontSize: 9, marginTop: 1 },
-});
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
+    center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+    content: { padding: 16, paddingBottom: 40 },
+    calendarCard: { backgroundColor: colors.card, borderRadius: 16, padding: 6, borderColor: colors.border, borderWidth: 1 },
+    legend: { color: colors.muted, fontSize: 12, textAlign: 'center', marginTop: 10 },
+    cellWrap: { alignItems: 'center', justifyContent: 'center', height: 46, width: 44 },
+    cell: { width: 40, height: 42, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+    cellToday: { borderWidth: 2, borderColor: colors.accent },
+    cellNum: { color: colors.text, fontSize: 15 },
+    cellAmount: { color: colors.text, fontSize: 9, marginTop: 1 },
+  });

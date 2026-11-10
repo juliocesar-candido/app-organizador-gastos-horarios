@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
+import { useMemo } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Task } from '../types';
 import { clearTimer, formatRemaining, getTimer, startTimer } from '../lib/timer';
-import { colors } from '../theme';
+import { useTheme, type Colors } from '../theme';
 
 type Props = {
   task: Task | null;
@@ -11,6 +12,8 @@ type Props = {
 };
 
 export default function TimerModal({ task, onClose, onComplete }: Props) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const [endsAt, setEndsAt] = useState<number | null>(null);
   const [now, setNow] = useState(Date.now());
 
@@ -98,7 +101,7 @@ export default function TimerModal({ task, onClose, onComplete }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Colors) => StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', justifyContent: 'center', padding: 24 },
   box: { backgroundColor: colors.card, borderRadius: 24, padding: 24, alignItems: 'center' },
   title: { color: colors.text, fontSize: 18, fontWeight: '700', textAlign: 'center' },

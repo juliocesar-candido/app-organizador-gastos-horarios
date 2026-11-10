@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useMemo } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -10,9 +11,11 @@ import {
   View,
 } from 'react-native';
 import { supabase } from '../lib/supabase';
-import { colors } from '../theme';
+import { useTheme, type Colors } from '../theme';
 
 export default function AuthScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -89,7 +92,7 @@ export default function AuthScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg, justifyContent: 'center', padding: 28 },
   logo: { fontSize: 56, textAlign: 'center' },
   title: { color: colors.text, fontSize: 32, fontWeight: '800', textAlign: 'center' },

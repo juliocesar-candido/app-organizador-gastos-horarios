@@ -19,6 +19,14 @@ export function addDays(iso: string, n: number): string {
   return toISO(d);
 }
 
+// Soma meses mantendo o dia (e usando o último dia do mês se ele não existir)
+export function addMonths(iso: string, n: number): string {
+  const d = parseISO(iso);
+  const target = new Date(d.getFullYear(), d.getMonth() + n, 1);
+  const last = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+  return toISO(new Date(target.getFullYear(), target.getMonth(), Math.min(d.getDate(), last)));
+}
+
 export function diffDays(a: string, b: string): number {
   return Math.round((parseISO(a).getTime() - parseISO(b).getTime()) / 86400000);
 }
@@ -45,4 +53,14 @@ export function relativeLabel(iso: string, today: string = todayISO()): string {
   if (diff < 7) return `${WEEKDAYS[parseISO(iso).getDay()]} (em ${diff} dias)`;
   const d = parseISO(iso);
   return `dia ${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
+}
+
+export function shortDM(iso: string): string {
+  const d = parseISO(iso);
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
+}
+
+export function shortDMY(iso: string): string {
+  const d = parseISO(iso);
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${String(d.getFullYear()).slice(2)}`;
 }

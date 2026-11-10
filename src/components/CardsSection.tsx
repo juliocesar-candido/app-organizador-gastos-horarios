@@ -1,10 +1,10 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Card } from '../expenseTypes';
 import type { Invoice } from '../lib/invoices';
 import { formatBRL } from '../lib/money';
 import { parseISO } from '../lib/dates';
-import { colors } from '../theme';
+import { useTheme, type Colors } from '../theme';
 
 const dm = (iso: string) => {
   const d = parseISO(iso);
@@ -19,6 +19,8 @@ type Props = {
 };
 
 export default function CardsSection({ cards, invoices, onAddCard, onOpenCard }: Props) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const totalOwed = invoices.filter((i) => i.status !== 'paid').reduce((s, i) => s + i.total, 0);
 
   return (
@@ -67,7 +69,7 @@ export default function CardsSection({ cards, invoices, onAddCard, onOpenCard }:
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Colors) => StyleSheet.create({
   card: { backgroundColor: colors.card, borderRadius: 16, padding: 14, borderColor: colors.border, borderWidth: 1 },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
   header: { color: colors.muted, fontSize: 12, textTransform: 'uppercase', letterSpacing: 1 },

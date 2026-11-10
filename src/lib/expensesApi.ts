@@ -19,6 +19,12 @@ export async function listCards(): Promise<Card[]> {
   return check(res) ?? [];
 }
 
+// Todos os cartões, inclusive os arquivados (o resumo do mês precisa deles)
+export async function listAllCards(): Promise<Card[]> {
+  const res = await supabase.from('cards').select('id,name,closing_day,due_day,active').order('created_at');
+  return check(res) ?? [];
+}
+
 export async function addCard(c: { name: string; closing_day: number; due_day: number }) {
   check(await supabase.from('cards').insert(c).select('id'));
 }
@@ -50,6 +56,23 @@ export async function addExpense(e: {
   card_id: string | null;
 }) {
   check(await supabase.from('expenses').insert(e).select('id'));
+}
+
+export async function addExpenses(
+  rows: {
+    date: string;
+    amount_cents: number;
+    category: string;
+    description: string | null;
+    method: PayMethod;
+    card_id: string | null;
+  }[],
+) {
+  check(await supabase.from('expenses').insert(rows).select('id'));
+}
+
+export async function moveExpense(id: string, date: string) {
+  check(await supabase.from('expenses').update({ date }).eq('id', id).select('id'));
 }
 
 export async function deleteExpense(id: string) {

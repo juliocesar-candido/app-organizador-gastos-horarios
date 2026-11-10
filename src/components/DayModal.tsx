@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -14,7 +14,8 @@ import {
 } from 'react-native';
 import type { Task } from '../types';
 import { prettyDate } from '../lib/dates';
-import { colors } from '../theme';
+import ItemActions from './ItemActions';
+import { useTheme, type Colors } from '../theme';
 
 type Props = {
   date: string | null;
@@ -22,7 +23,10 @@ type Props = {
   onClose: () => void;
   onToggle: (task: Task) => void;
   onOpenTimer: (task: Task) => void;
-  onDelete: (task: Task) => void;
+  onDelete: (task: Task) => Promise<void>;
+  onStopRepeat: (task: Task) => Promise<void>;
+  onCopy: (task: Task, date: string) => Promise<void>;
+  onMove: (task: Task, date: string) => Promise<void>;
   onAdd: (data: {
     title: string;
     time: string | null;
@@ -42,12 +46,26 @@ function normalizeTime(raw: string): string | null | 'invalid' {
   return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
 }
 
-export default function DayModal({ date, tasks, onClose, onToggle, onOpenTimer, onDelete, onAdd }: Props) {
+export default function DayModal({
+  date,
+  tasks,
+  onClose,
+  onToggle,
+  onOpenTimer,
+  onDelete,
+  onStopRepeat,
+  onCopy,
+  onMove,
+  onAdd,
+}: Props) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const [title, setTitle] = useState('');
   const [time, setTime] = useState('');
   const [timerMin, setTimerMin] = useState('');
   const [repeat, setRepeat] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [actionTask, setActionTask] = useState<Task | null>(null);
 
   if (!date) return null;
 
@@ -78,6 +96,7 @@ export default function DayModal({ date, tasks, onClose, onToggle, onOpenTimer, 
   }
 
   const done = tasks.filter((t) => t.done).length;
+  const at = actionTask;
 
   return (
     <Modal visible animationType="slide" transparent onRequestClose={onClose}>
@@ -97,16 +116,7 @@ export default function DayModal({ date, tasks, onClose, onToggle, onOpenTimer, 
 
           <ScrollView style={{ maxHeight: 280 }} keyboardShouldPersistTaps="handled">
             {tasks.map((t) => (
-              <Pressable
-                key={t.id}
-                style={styles.taskRow}
-                onLongPress={() =>
-                  Alert.alert('Apagar meta?', t.title, [
-                    { text: 'Cancelar', style: 'cancel' },
-                    { text: 'Apagar', style: 'destructive', onPress: () => onDelete(t) },
-                  ])
-                }
-              >
+              <Pressable key={t.id} style={styles.taskRow} onLongPress={() => setActionTask(t)}>
                 <Pressable
                   hitSlop={8}
                   onPress={() => (t.timer_minutes ? (t.done ? undefined : onOpenTimer(t)) : onToggle(t))}
@@ -128,7 +138,7 @@ export default function DayModal({ date, tasks, onClose, onToggle, onOpenTimer, 
                 </View>
               </Pressable>
             ))}
-            {tasks.length > 0 && <Text style={styles.tip}>Segure uma meta para apagar.</Text>}
+            {tasks.length > 0 && <Text style={styles.tip}>Segure uma meta para copiar, mover ou apagar.</Text>}
           </ScrollView>
 
           <View style={styles.form}>
@@ -167,46 +177,59 @@ export default function DayModal({ date, tasks, onClose, onToggle, onOpenTimer, 
           </View>
         </View>
       </KeyboardAvoidingView>
+
+      <ItemActions
+        visible={!!at}
+        title={at?.title ?? ''}
+        baseDate={date}
+        canMove={!!at && !at.habit_id}
+        deleteLabel={at?.habit_id ? 'Parar de repetir esta meta' : 'Apagar meta'}
+        onClose={() => setActionTask(null)}
+        onCopy={(d) => (at ? onCopy(at, d) : Promise.resolve())}
+        onMove={(d) => (at ? onMove(at, d) : Promise.resolve())}
+        onDelete={() => (at ? (at.habit_id ? onStopRepeat(at) : onDelete(at)) : Promise.resolve())}
+      />
     </Modal>
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
-  sheet: { backgroundColor: colors.card, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20 },
-  headRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 },
-  title: { color: colors.text, fontSize: 20, fontWeight: '800', textTransform: 'capitalize' },
-  sub: { color: colors.muted, marginTop: 2 },
-  x: { color: colors.muted, fontSize: 22 },
-  taskRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10 },
-  box: {
-    width: 26,
-    height: 26,
-    borderRadius: 8,
-    borderWidth: 2,
-    borderColor: colors.muted,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  boxDone: { backgroundColor: colors.green, borderColor: colors.green },
-  check: { color: '#fff', fontWeight: '800' },
-  timerIcon: { fontSize: 12 },
-  taskTitle: { color: colors.text, fontSize: 16 },
-  taskDone: { textDecorationLine: 'line-through', color: colors.muted },
-  taskMeta: { color: colors.muted, fontSize: 12, marginTop: 2 },
-  tip: { color: colors.muted, fontSize: 11, textAlign: 'center', marginTop: 6 },
-  form: { marginTop: 12, borderTopColor: colors.border, borderTopWidth: 1, paddingTop: 12 },
-  input: {
-    backgroundColor: colors.cardAlt,
-    borderRadius: 10,
-    color: colors.text,
-    padding: 12,
-    fontSize: 15,
-    marginBottom: 8,
-  },
-  switchRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
-  switchLabel: { color: colors.text },
-  add: { backgroundColor: colors.accent, borderRadius: 12, padding: 14, alignItems: 'center' },
-  addText: { color: '#fff', fontWeight: '700' },
-});
+const makeStyles = (colors: Colors) =>
+  StyleSheet.create({
+    backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
+    sheet: { backgroundColor: colors.card, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20 },
+    headRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 },
+    title: { color: colors.text, fontSize: 20, fontWeight: '800', textTransform: 'capitalize' },
+    sub: { color: colors.muted, marginTop: 2 },
+    x: { color: colors.muted, fontSize: 22 },
+    taskRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10 },
+    box: {
+      width: 26,
+      height: 26,
+      borderRadius: 8,
+      borderWidth: 2,
+      borderColor: colors.muted,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: 12,
+    },
+    boxDone: { backgroundColor: colors.green, borderColor: colors.green },
+    check: { color: '#fff', fontWeight: '800' },
+    timerIcon: { fontSize: 12 },
+    taskTitle: { color: colors.text, fontSize: 16 },
+    taskDone: { textDecorationLine: 'line-through', color: colors.muted },
+    taskMeta: { color: colors.muted, fontSize: 12, marginTop: 2 },
+    tip: { color: colors.muted, fontSize: 11, textAlign: 'center', marginTop: 6 },
+    form: { marginTop: 12, borderTopColor: colors.border, borderTopWidth: 1, paddingTop: 12 },
+    input: {
+      backgroundColor: colors.cardAlt,
+      borderRadius: 10,
+      color: colors.text,
+      padding: 12,
+      fontSize: 15,
+      marginBottom: 8,
+    },
+    switchRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
+    switchLabel: { color: colors.text },
+    add: { backgroundColor: colors.accent, borderRadius: 12, padding: 14, alignItems: 'center' },
+    addText: { color: '#fff', fontWeight: '700' },
+  });

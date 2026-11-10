@@ -1,11 +1,11 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { Card } from '../expenseTypes';
 import type { Invoice } from '../lib/invoices';
 import { categoryOf } from '../lib/categories';
 import { formatBRL } from '../lib/money';
 import { parseISO } from '../lib/dates';
-import { colors } from '../theme';
+import { useTheme, type Colors } from '../theme';
 
 const dm = (iso: string) => {
   const d = parseISO(iso);
@@ -21,13 +21,16 @@ type Props = {
   onArchive: (card: Card) => void;
 };
 
-const STATUS = {
+const statusMap = (colors: Colors) => ({
   open: { label: 'Aberta', color: colors.accent },
   closed: { label: 'Fechada', color: colors.amber },
   paid: { label: 'Paga', color: colors.green },
-} as const;
+});
 
 export default function InvoiceModal({ card, invoices, onClose, onPay, onUnpay, onArchive }: Props) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const STATUS = statusMap(colors);
   if (!card) return null;
 
   const mine = invoices.filter((i) => i.card.id === card.id);
@@ -112,7 +115,7 @@ export default function InvoiceModal({ card, invoices, onClose, onPay, onUnpay, 
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Colors) => StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
   sheet: { backgroundColor: colors.card, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, maxHeight: '90%' },
   headRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 },

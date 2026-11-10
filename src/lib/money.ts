@@ -1,4 +1,11 @@
+// Modo "olhinho": quando ligado, nenhum valor em reais aparece na tela.
+let hidden = false;
+export function setMoneyHidden(v: boolean) {
+  hidden = v;
+}
+
 export function formatBRL(cents: number): string {
+  if (hidden) return 'R$ ••••';
   const neg = cents < 0;
   const abs = Math.abs(cents);
   const reais = Math.floor(abs / 100);
@@ -9,6 +16,7 @@ export function formatBRL(cents: number): string {
 
 // Versão curta para caber na célula do calendário: 12, 85, 1,2k
 export function compactBRL(cents: number): string {
+  if (hidden) return '•••';
   const r = cents / 100;
   if (r >= 1000) return `${(r / 1000).toFixed(1).replace('.', ',')}k`;
   return String(Math.round(r));
