@@ -86,16 +86,35 @@ export async function fetchRange(from: string, to: string): Promise<Task[]> {
   return check(res) ?? [];
 }
 
+// Prioridade: o que está mais perto de hoje (hoje, amanhã, sexta...).
+// As atrasadas só ocupam as vagas que sobrarem, da mais recente para a mais antiga.
 export async function fetchUpcoming(limit = 3): Promise<Task[]> {
-  const res = await supabase
-    .from('tasks')
-    .select(TASK_COLS)
-    .eq('done', false)
-    .lte('date', addDays(todayISO(), 30))
-    .order('date')
-    .order('time', { nullsFirst: false })
-    .limit(limit);
-  return check(res) ?? [];
+  const today = todayISO();
+  const ahead =
+    check(
+      await supabase
+        .from('tasks')
+        .select(TASK_COLS)
+        .eq('done', false)
+        .gte('date', today)
+        .lte('date', addDays(today, 30))
+        .order('date')
+        .order('time', { nullsFirst: false })
+        .limit(limit),
+    ) ?? [];
+  if (ahead.length >= limit) return ahead;
+
+  const late =
+    check(
+      await supabase
+        .from('tasks')
+        .select(TASK_COLS)
+        .eq('done', false)
+        .lt('date', today)
+        .order('date', { ascending: false })
+        .limit(limit - ahead.length),
+    ) ?? [];
+  return [...ahead, ...late];
 }
 
 export async function addTask(t: {
