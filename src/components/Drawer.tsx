@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, BackHandler, Dimensions, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as api from '../lib/api';
+import { fetchBalance } from '../lib/coins';
 import { computeStats } from '../lib/gamification';
 import type { Stats } from '../lib/gamification';
 import { usePrivacy } from '../context/Privacy';
@@ -31,6 +32,7 @@ export default function Drawer({ open, onClose, name, email, emoji, onProfile, o
   const fade = useRef(new Animated.Value(0)).current;
   const [mounted, setMounted] = useState(open);
   const [stats, setStats] = useState<Stats | null>(null);
+  const [coins, setCoins] = useState<number | null>(null);
 
   useEffect(() => {
     if (open) {
@@ -43,6 +45,9 @@ export default function Drawer({ open, onClose, name, email, emoji, onProfile, o
       api
         .fetchStatRows()
         .then((rows) => alive && setStats(computeStats(rows)))
+        .catch(() => {});
+      fetchBalance()
+        .then((b) => alive && setCoins(b))
         .catch(() => {});
       return () => {
         alive = false;
@@ -113,7 +118,10 @@ export default function Drawer({ open, onClose, name, email, emoji, onProfile, o
                   <Text style={styles.statBold}>{stats.points}</Text> pts
                 </Text>
               </View>
-              <Text style={styles.rank}>{stats.rank}</Text>
+              <Text style={styles.rank}>
+                {stats.rank}
+                {coins !== null ? `  ·  🪙 ${coins}` : ''}
+              </Text>
               <View style={styles.bar}>
                 <View style={[styles.barFill, { width: `${Math.round(stats.levelProgress * 100)}%` }]} />
               </View>

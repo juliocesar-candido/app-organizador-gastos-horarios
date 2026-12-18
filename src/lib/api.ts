@@ -2,6 +2,7 @@ import { supabase } from './supabase';
 import { addDays, diffDays, todayISO } from './dates';
 import type { Habit, Task } from '../types';
 import type { StatRow } from './gamification';
+import { awardForTask } from './coins';
 
 const TASK_COLS = 'id,habit_id,title,date,time,timer_minutes,done,done_at';
 
@@ -134,6 +135,12 @@ export async function setDone(taskId: string, done: boolean) {
       .eq('id', taskId)
       .select('id'),
   );
+  // moedas: se falhar (ex.: tabela ainda não criada), a meta continua marcada normalmente
+  if (done) {
+    try {
+      await awardForTask(taskId);
+    } catch {}
+  }
 }
 
 export async function moveTask(taskId: string, date: string) {
