@@ -10,6 +10,7 @@ import ExpensesScreen from './src/screens/ExpensesScreen';
 import Drawer from './src/components/Drawer';
 import ProfileModal from './src/components/ProfileModal';
 import ManualModal from './src/components/ManualModal';
+import ShopModal from './src/components/ShopModal';
 import { BadgesSheet } from './src/components/StatsCard';
 import type { Stats } from './src/lib/gamification';
 import { PrivacyProvider, usePrivacy } from './src/context/Privacy';
@@ -26,6 +27,7 @@ function Main({ session }: { session: Session }) {
   const [drawer, setDrawer] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
+  const [shopOpen, setShopOpen] = useState(false);
   const [badgeStats, setBadgeStats] = useState<Stats | null>(null);
   const [badgesOpen, setBadgesOpen] = useState(false);
 
@@ -91,6 +93,10 @@ function Main({ session }: { session: Session }) {
           setDrawer(false);
           setManualOpen(true);
         }}
+        onShop={() => {
+          setDrawer(false);
+          setShopOpen(true);
+        }}
         onSignOut={() => {
           setDrawer(false);
           signOut();
@@ -98,6 +104,7 @@ function Main({ session }: { session: Session }) {
       />
 
       <ProfileModal visible={profileOpen} name={name} emoji={emoji} onClose={() => setProfileOpen(false)} onSave={saveProfile} />
+      <ShopModal visible={shopOpen} onClose={() => setShopOpen(false)} />
       <ManualModal visible={manualOpen} onClose={() => setManualOpen(false)} />
       <BadgesSheet visible={badgesOpen} stats={badgeStats} onClose={() => setBadgesOpen(false)} />
     </View>

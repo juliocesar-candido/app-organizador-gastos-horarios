@@ -17,12 +17,13 @@ type Props = {
   onProfile: () => void;
   onBadges: (stats: Stats | null) => void;
   onManual: () => void;
+  onShop: () => void;
   onSignOut: () => void;
 };
 
 // Barra lateral estilo Twitter/X: abre pela esquerda ao tocar no avatar.
-export default function Drawer({ open, onClose, name, email, emoji, onProfile, onBadges, onManual, onSignOut }: Props) {
-  const { colors, mode, setMode } = useTheme();
+export default function Drawer({ open, onClose, name, email, emoji, onProfile, onBadges, onManual, onShop, onSignOut }: Props) {
+  const { colors, themeId, setThemeId } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { hidden, setHidden } = usePrivacy();
   const insets = useSafeAreaInsets();
@@ -131,6 +132,7 @@ export default function Drawer({ open, onClose, name, email, emoji, onProfile, o
           <View style={styles.divider} />
 
           {row('👤', 'Perfil e humor', onProfile)}
+          {row('🛍️', 'Loja', onShop)}
           {row('🏆', 'Conquistas', () => onBadges(stats))}
           {row('📖', 'Como usar', onManual)}
           {row(
@@ -145,8 +147,8 @@ export default function Drawer({ open, onClose, name, email, emoji, onProfile, o
             <Text style={styles.rowLabel}>Tema</Text>
             <View style={styles.chips}>
               {(['dark', 'light'] as const).map((m) => (
-                <Pressable key={m} onPress={() => setMode(m)} style={[styles.chip, mode === m && styles.chipOn]}>
-                  <Text style={[styles.chipText, mode === m && { color: '#fff', fontWeight: '700' }]}>
+                <Pressable key={m} onPress={() => setThemeId(m)} style={[styles.chip, themeId === m && styles.chipOn]}>
+                  <Text style={[styles.chipText, themeId === m && { color: '#fff', fontWeight: '700' }]}>
                     {m === 'dark' ? 'Escuro' : 'Claro'}
                   </Text>
                 </Pressable>
